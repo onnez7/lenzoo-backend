@@ -1,0 +1,18 @@
+import { PrismaLibSql } from "@prisma/adapter-libsql";
+import { PrismaClient } from "@prisma/client";
+
+const globalForPrisma = global as unknown as { prisma: PrismaClient };
+
+function createPrismaClient(): PrismaClient {
+  const adapter = new PrismaLibSql({
+    url: process.env.DATABASE_URL ?? "file:./dev.db",
+  });
+
+  return new PrismaClient({ adapter, log: ["error"] } as ConstructorParameters<typeof PrismaClient>[0]);
+}
+
+export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
+}

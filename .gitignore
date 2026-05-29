@@ -1,0 +1,16 @@
+node_modules
+.env
+
+# Databases
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+*.log
+*.err
+
+# Build output
+dist/
+
+/generated/prisma

@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ------------------------------------------------------
+// 1. O Tenant (A Ótica que está usando o sistema)
+// ------------------------------------------------------
+model Tenant {
+  id        String    @id @default(uuid())
+  nome      String
+  clientes  Cliente[]
+  createdAt DateTime  @default(now())
+}
+
+// ------------------------------------------------------
+// 2. O Cliente (Cadastro Principal)
+// ------------------------------------------------------
+model Cliente {
+  id             String    @id @default(uuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id])
+  
+  ativo          Boolean   @default(true)
+  tipoPessoa     String    @default("PF")
+  nomeCompleto   String
+  cpfCnpj        String?
+  dataNascimento DateTime?
+  observacoes    String?
+  
+  // Relacionamentos (Um cliente pode ter vários contatos e várias receitas)
+  contatos       Contato[]
+  receitas       Receita[]
+  
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+// ------------------------------------------------------
+// 3. Contatos do Cliente (Para automação de Marketing)
+// ------------------------------------------------------
+model Contato {
+  id             String  @id @default(uuid())
+  clienteId      String
+  cliente        Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  
+  tipo           String  // Ex: "TELEFONE", "EMAIL"
+  valor          String  // Ex: "11999999999" ou "email@teste.com"
+  identificacao  String? // Ex: "Principal", "Esposa", "Trabalho"
+  
+  aceitaWhatsapp Boolean @default(false)
+  aceitaSms      Boolean @default(false)
+}
+
+// ------------------------------------------------------
+// 4. Receituário Oftalmológico (O Coração da Ótica)
+// ------------------------------------------------------
+model Receita {
+  id          String   @id @default(uuid())
+  clienteId   String
+  cliente     Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  
+  dataExame   DateTime
+  medico      String?
+  crm         String?
+
+  // Olho Direito (OD) - Usamos Float pois os graus são quebrados (ex: -1.25)
+  esfericoOd  Float?
+  cilindricoOd Float?
+  eixoOd      Int?
+  dnpOd       Float?
+
+  // Olho Esquerdo (OE)
+  esfericoOe  Float?
+  cilindricoOe Float?
+  eixoOe      Int?
+  dnpOe       Float?
+
+  // Adição (Geralmente para lentes multifocais)
+  adicao      Float?
+
+  observacoes String?
+  createdAt   DateTime @default(now())
+}
