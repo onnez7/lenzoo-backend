@@ -93,15 +93,21 @@
 
 ---
 
-## Fase 4 — Segurança e Multi-Tenancy
+## Fase 4 — Segurança e Multi-Tenancy ✅
 
 | Status | Tarefa |
 |--------|--------|
-| ⬜ | Definir estratégia de autenticação (JWT com `@fastify/jwt`) — **perguntar ao dev antes de implementar** |
-| ⬜ | Criar middleware de autenticação que extrai e injeta o `tenantId` no request |
-| ⬜ | Garantir que todos os `find/update/delete` do Prisma incluam `tenantId` no `where` |
-| ⬜ | Validar variáveis de ambiente na inicialização com Zod (`.env` obrigatório) |
-| ⬜ | Criar handler global de erros no Fastify (substituir `try/catch` duplicados nas rotas) |
+| ✅ | Modelo `Usuario` (email único, senhaHash, role, tenantId) + migration |
+| ✅ | Autenticação JWT com `@fastify/jwt` — `POST /auth/register` (onboarding: ótica + admin) e `POST /auth/login` |
+| ✅ | Senhas com hash via `bcryptjs`; resposta nunca expõe `senhaHash` |
+| ✅ | Middleware `authenticate` (onRequest) que valida o JWT e injeta `tenantId` no request |
+| ✅ | Escopo de rotas: públicas (`/auth/*`) vs protegidas (exigem token) |
+| ✅ | `tenantId` agora vem do token (removido dos query params/schemas) |
+| ✅ | Todas as queries `find/update/delete` isoladas por `tenantId`; tenant cruzado retorna 403/404 |
+| ✅ | Validação de variáveis de ambiente na inicialização com Zod (`src/lib/env.ts`) |
+| ✅ | Handler global de erros (`ZodError → 400`, demais → 500) substituindo os `try/catch` das rotas |
+
+> **Mudança de contrato:** o antigo `POST /tenants` (criação avulsa de ótica) foi substituído por `POST /auth/register`, que cria a ótica e o primeiro usuário ADMIN atomicamente e já devolve o token. As rotas `GET/PATCH /tenants/:id` agora exigem que o `:id` seja o do próprio token (senão 403).
 
 ---
 
@@ -121,3 +127,4 @@
 | Data | Nome | Descrição |
 |------|------|-----------|
 | 2026-05-29 | `20260529211333_init` | Criação das tabelas Tenant, Cliente, Contato e Receita |
+| 2026-05-29 | `20260529202305_add_usuario` | Criação da tabela Usuario (auth multi-tenant) |

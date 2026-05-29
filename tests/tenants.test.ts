@@ -1,103 +1,78 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { buildApp } from "../src/app";
-import { cleanDatabase } from "../src/test/helpers";
-import { prisma } from "../src/lib/prisma";
+import { cleanDatabase, createAuthContext, AuthContext } from "../src/test/helpers";
 
 describe("Tenants", () => {
   const app = buildApp();
+  let ctx: AuthContext;
 
   beforeAll(async () => { await app.ready(); });
   afterAll(async () => { await cleanDatabase(); await app.close(); });
-  beforeEach(async () => { await cleanDatabase(); });
-
-  // -----------------------------------------------------------------------
-  // POST /tenants
-  // -----------------------------------------------------------------------
-
-  it("POST /tenants — deve criar e retornar 201 com id, nome e createdAt", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/tenants",
-      payload: { nome: "Ótica Visão Clara" },
-    });
-    expect(res.statusCode).toBe(201);
-    const body = res.json();
-    expect(body.id).toBeDefined();
-    expect(body.nome).toBe("Ótica Visão Clara");
-    expect(body.createdAt).toBeDefined();
-  });
-
-  it("POST /tenants — deve retornar 400 quando 'nome' está ausente", async () => {
-    const res = await app.inject({ method: "POST", url: "/tenants", payload: {} });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().details.fieldErrors.nome).toBeDefined();
-  });
-
-  it("POST /tenants — deve retornar 400 quando 'nome' é string vazia", async () => {
-    const res = await app.inject({ method: "POST", url: "/tenants", payload: { nome: "" } });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().details.fieldErrors.nome).toBeDefined();
-  });
-
-  it("POST /tenants — deve retornar 400 com formError quando payload tem campo desconhecido (strict)", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/tenants",
-      payload: { nome: "X", campoExtra: "valor" },
-    });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().details.formErrors).toContain('Unrecognized key: "campoExtra"');
+  beforeEach(async () => {
+    await cleanDatabase();
+    ctx = await createAuthContext(app);
   });
 
   // -----------------------------------------------------------------------
   // GET /tenants/:id
   // -----------------------------------------------------------------------
 
-  it("GET /tenants/:id — deve retornar 200 com dados do tenant existente", async () => {
-    const tenant = await prisma.tenant.create({ data: { nome: "Ótica Seed" } });
-    const res = await app.inject({ method: "GET", url: `/tenants/${tenant.id}` });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().id).toBe(tenant.id);
-    expect(res.json().nome).toBe("Ótica Seed");
-  });
-
-  it("GET /tenants/:id — deve retornar 404 quando tenant não existe", async () => {
+  it("GET /tenants/:id — deve retornar 200 com a própria ótica do token", async () => {
     const res = await app.inject({
       method: "GET",
-      url: "/tenants/00000000-0000-0000-0000-000000000000",
+      url: `/tenants/${ctx.tenant.id}`,
+      headers: ctx.headers,
     });
-    expect(res.statusCode).toBe(404);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().id).toBe(ctx.tenant.id);
+  });
+
+  it("GET /tenants/:id — deve retornar 403 ao tentar acessar outra ótica", async () => {
+    const outra = await createAuthContext(app);
+    const res = await app.inject({
+      method: "GET",
+      url: `/tenants/${outra.tenant.id}`,
+      headers: ctx.headers,
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("GET /tenants/:id — deve retornar 401 sem token", async () => {
+    const res = await app.inject({ method: "GET", url: `/tenants/${ctx.tenant.id}` });
+    expect(res.statusCode).toBe(401);
   });
 
   // -----------------------------------------------------------------------
   // PATCH /tenants/:id
   // -----------------------------------------------------------------------
 
-  it("PATCH /tenants/:id — deve atualizar o nome e retornar 200 com dados atualizados", async () => {
-    const tenant = await prisma.tenant.create({ data: { nome: "Nome Antigo" } });
+  it("PATCH /tenants/:id — deve atualizar o nome da própria ótica e retornar 200", async () => {
     const res = await app.inject({
       method: "PATCH",
-      url: `/tenants/${tenant.id}`,
+      url: `/tenants/${ctx.tenant.id}`,
+      headers: ctx.headers,
       payload: { nome: "Nome Novo" },
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().nome).toBe("Nome Novo");
   });
 
-  it("PATCH /tenants/:id — deve retornar 404 quando tenant não existe", async () => {
+  it("PATCH /tenants/:id — deve retornar 403 ao tentar atualizar outra ótica", async () => {
+    const outra = await createAuthContext(app);
     const res = await app.inject({
       method: "PATCH",
-      url: "/tenants/00000000-0000-0000-0000-000000000000",
+      url: `/tenants/${outra.tenant.id}`,
+      headers: ctx.headers,
       payload: { nome: "X" },
     });
-    expect(res.statusCode).toBe(404);
+    expect(res.statusCode).toBe(403);
   });
 
   it("PATCH /tenants/:id — deve retornar 400 quando payload tem campo desconhecido (strict)", async () => {
-    const tenant = await prisma.tenant.create({ data: { nome: "Ótica" } });
     const res = await app.inject({
       method: "PATCH",
-      url: `/tenants/${tenant.id}`,
+      url: `/tenants/${ctx.tenant.id}`,
+      headers: ctx.headers,
       payload: { nome: "X", campoEsquecido: "y" },
     });
     expect(res.statusCode).toBe(400);

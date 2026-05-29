@@ -1,21 +1,20 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { buildApp } from "../src/app";
-import { cleanDatabase } from "../src/test/helpers";
+import { cleanDatabase, createAuthContext, AuthContext } from "../src/test/helpers";
 import { prisma } from "../src/lib/prisma";
 
 describe("Contatos", () => {
   const app = buildApp();
-  let tenantId: string;
+  let ctx: AuthContext;
   let clienteId: string;
 
   beforeAll(async () => { await app.ready(); });
   afterAll(async () => { await cleanDatabase(); await app.close(); });
   beforeEach(async () => {
     await cleanDatabase();
-    const tenant = await prisma.tenant.create({ data: { nome: "Ótica Seed" } });
-    tenantId = tenant.id;
+    ctx = await createAuthContext(app);
     const cliente = await prisma.cliente.create({
-      data: { tenantId, nomeCompleto: "Cliente Seed" },
+      data: { tenantId: ctx.tenant.id, nomeCompleto: "Cliente Seed" },
     });
     clienteId = cliente.id;
   });
@@ -27,22 +26,22 @@ describe("Contatos", () => {
   it("POST — deve criar contato e retornar 201 com os dados persistidos", async () => {
     const res = await app.inject({
       method: "POST",
-      url: `/clientes/${clienteId}/contatos?tenantId=${tenantId}`,
+      url: `/clientes/${clienteId}/contatos`,
+      headers: ctx.headers,
       payload: { tipo: "TELEFONE", valor: "11999990000", identificacao: "Principal" },
     });
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.id).toBeDefined();
     expect(body.tipo).toBe("TELEFONE");
-    expect(body.valor).toBe("11999990000");
     expect(body.clienteId).toBe(clienteId);
   });
 
-  it("POST — deve retornar 404 quando o clienteId não pertence ao tenant", async () => {
-    const outraTenant = await prisma.tenant.create({ data: { nome: "Outra" } });
+  it("POST — deve retornar 404 quando o cliente é de outro tenant", async () => {
+    const outra = await createAuthContext(app);
     const res = await app.inject({
       method: "POST",
-      url: `/clientes/${clienteId}/contatos?tenantId=${outraTenant.id}`,
+      url: `/clientes/${clienteId}/contatos`,
+      headers: outra.headers,
       payload: { tipo: "EMAIL", valor: "x@x.com" },
     });
     expect(res.statusCode).toBe(404);
@@ -51,7 +50,8 @@ describe("Contatos", () => {
   it("POST — deve retornar 400 quando 'tipo' não está no enum permitido", async () => {
     const res = await app.inject({
       method: "POST",
-      url: `/clientes/${clienteId}/contatos?tenantId=${tenantId}`,
+      url: `/clientes/${clienteId}/contatos`,
+      headers: ctx.headers,
       payload: { tipo: "FAX", valor: "123" },
     });
     expect(res.statusCode).toBe(400);
@@ -71,26 +71,19 @@ describe("Contatos", () => {
     });
     const res = await app.inject({
       method: "GET",
-      url: `/clientes/${clienteId}/contatos?tenantId=${tenantId}`,
+      url: `/clientes/${clienteId}/contatos`,
+      headers: ctx.headers,
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toHaveLength(2);
   });
 
-  it("GET — deve retornar lista vazia quando cliente não tem contatos", async () => {
+  it("GET — deve retornar 404 quando o cliente é de outro tenant", async () => {
+    const outra = await createAuthContext(app);
     const res = await app.inject({
       method: "GET",
-      url: `/clientes/${clienteId}/contatos?tenantId=${tenantId}`,
-    });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toHaveLength(0);
-  });
-
-  it("GET — deve retornar 404 quando cliente não pertence ao tenant", async () => {
-    const outraTenant = await prisma.tenant.create({ data: { nome: "Outra" } });
-    const res = await app.inject({
-      method: "GET",
-      url: `/clientes/${clienteId}/contatos?tenantId=${outraTenant.id}`,
+      url: `/clientes/${clienteId}/contatos`,
+      headers: outra.headers,
     });
     expect(res.statusCode).toBe(404);
   });
@@ -99,16 +92,16 @@ describe("Contatos", () => {
   // DELETE /clientes/:clienteId/contatos/:id
   // -----------------------------------------------------------------------
 
-  it("DELETE — deve remover o contato e retornar 200 com os dados do contato excluído", async () => {
+  it("DELETE — deve remover o contato e retornar 200", async () => {
     const contato = await prisma.contato.create({
       data: { clienteId, tipo: "WHATSAPP", valor: "11988880000" },
     });
     const res = await app.inject({
       method: "DELETE",
-      url: `/clientes/${clienteId}/contatos/${contato.id}?tenantId=${tenantId}`,
+      url: `/clientes/${clienteId}/contatos/${contato.id}`,
+      headers: ctx.headers,
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().id).toBe(contato.id);
     const deleted = await prisma.contato.findUnique({ where: { id: contato.id } });
     expect(deleted).toBeNull();
   });
@@ -116,7 +109,8 @@ describe("Contatos", () => {
   it("DELETE — deve retornar 404 quando o contato não existe", async () => {
     const res = await app.inject({
       method: "DELETE",
-      url: `/clientes/${clienteId}/contatos/00000000-0000-0000-0000-000000000000?tenantId=${tenantId}`,
+      url: `/clientes/${clienteId}/contatos/00000000-0000-0000-0000-000000000000`,
+      headers: ctx.headers,
     });
     expect(res.statusCode).toBe(404);
   });

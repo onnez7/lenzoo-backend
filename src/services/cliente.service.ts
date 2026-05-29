@@ -5,8 +5,8 @@ import { CreateClienteInput, UpdateClienteInput } from "../schemas/cliente.schem
 export class ClienteService {
   constructor(private readonly repository: IClienteRepository) {}
 
-  async create(data: CreateClienteInput): Promise<Cliente> {
-    return this.repository.create(data);
+  async create(tenantId: string, data: CreateClienteInput): Promise<Cliente> {
+    return this.repository.create(tenantId, data);
   }
 
   async findMany(tenantId: string, page: number, limit: number): Promise<FindManyResult> {

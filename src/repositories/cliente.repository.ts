@@ -7,7 +7,7 @@ export interface FindManyResult {
 }
 
 export interface IClienteRepository {
-  create(data: CreateClienteInput): Promise<Cliente>;
+  create(tenantId: string, data: CreateClienteInput): Promise<Cliente>;
   findMany(tenantId: string, page: number, limit: number): Promise<FindManyResult>;
   findById(id: string, tenantId: string): Promise<Cliente | null>;
   update(id: string, tenantId: string, data: UpdateClienteInput): Promise<Cliente | null>;
@@ -17,8 +17,8 @@ export interface IClienteRepository {
 export class ClienteRepository implements IClienteRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async create(data: CreateClienteInput): Promise<Cliente> {
-    return this.prisma.cliente.create({ data });
+  async create(tenantId: string, data: CreateClienteInput): Promise<Cliente> {
+    return this.prisma.cliente.create({ data: { ...data, tenantId } });
   }
 
   async findMany(tenantId: string, page: number, limit: number): Promise<FindManyResult> {
