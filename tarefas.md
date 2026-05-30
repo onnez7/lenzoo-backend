@@ -125,7 +125,7 @@
 
 > **Produção (Supabase):** basta apontar `DATABASE_URL` para a connection string do projeto Supabase e rodar `npm run db:deploy`. O `Dockerfile` aplica as migrations automaticamente no start.
 >
-> **⚠️ Verificação pendente em runtime:** esta máquina não tem Docker/Postgres, então a suíte (40 testes) foi validada apenas por `tsc` + `prisma validate` localmente. O teste real roda no **CI** (serviço Postgres) ou localmente via `npm run db:up && npm test`.
+> **✅ Verificado em runtime:** suíte completa (40 testes) executada com sucesso contra o PostgreSQL real (via `docker compose up -d db && npm test`).
 
 ---
 
