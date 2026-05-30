@@ -111,14 +111,21 @@
 
 ---
 
-## Fase 5 — Infraestrutura e Deploy
+## Fase 5 — Infraestrutura e Deploy ✅
 
 | Status | Tarefa |
 |--------|--------|
-| ⬜ | Migrar datasource de SQLite/libsql local para PostgreSQL/Supabase |
-| ⬜ | Configurar variáveis de ambiente para produção |
-| ⬜ | Criar `Dockerfile` e `docker-compose.yml` |
-| ⬜ | Configurar pipeline de CI (GitHub Actions: build + testes) |
+| ✅ | Migrar datasource de SQLite/libsql para PostgreSQL (provider `postgresql` + adapter `@prisma/adapter-pg`) |
+| ✅ | Recriar migrations em Postgres (init com as 5 tabelas) |
+| ✅ | Banco de testes isolado `lenzoo_test` (criado via `docker/init-test-db.sql`) |
+| ✅ | `Dockerfile` multi-stage (build → runtime) com `migrate deploy` no start |
+| ✅ | `docker-compose.yml` (serviço `db` Postgres 16 + serviço `app`) + `.dockerignore` |
+| ✅ | Variáveis de ambiente parametrizadas; `.env.example` com exemplos local e Supabase |
+| ✅ | Pipeline CI (GitHub Actions): `npm ci` → `prisma generate` → `tsc` → `migrate deploy` → `npm test` (com serviço Postgres) |
+
+> **Produção (Supabase):** basta apontar `DATABASE_URL` para a connection string do projeto Supabase e rodar `npm run db:deploy`. O `Dockerfile` aplica as migrations automaticamente no start.
+>
+> **⚠️ Verificação pendente em runtime:** esta máquina não tem Docker/Postgres, então a suíte (40 testes) foi validada apenas por `tsc` + `prisma validate` localmente. O teste real roda no **CI** (serviço Postgres) ou localmente via `npm run db:up && npm test`.
 
 ---
 
@@ -126,5 +133,8 @@
 
 | Data | Nome | Descrição |
 |------|------|-----------|
-| 2026-05-29 | `20260529211333_init` | Criação das tabelas Tenant, Cliente, Contato e Receita |
-| 2026-05-29 | `20260529202305_add_usuario` | Criação da tabela Usuario (auth multi-tenant) |
+| 2026-05-29 | ~~`20260529211333_init`~~ | _(SQLite — removida na Fase 5)_ |
+| 2026-05-29 | ~~`20260529202305_add_usuario`~~ | _(SQLite — removida na Fase 5)_ |
+| 2026-05-29 | `20260529211525_init` | **Postgres** — todas as tabelas (Tenant, Usuario, Cliente, Contato, Receita) em uma migration única |
+
+> As migrations SQLite foram descartadas e recriadas em PostgreSQL ao migrar o provider na Fase 5 (não havia dados/ambiente de produção, então o reset foi seguro).
